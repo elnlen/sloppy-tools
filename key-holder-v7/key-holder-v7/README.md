@@ -1,6 +1,6 @@
 type of tool:firefox addon
 
-was created by ai
+created by gemini
 # how to use
 As the name suggests, this tool leaves a key pressing automatically.
 1) select the tab
