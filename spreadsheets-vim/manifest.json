@@ -1,0 +1,128 @@
+(() => {
+  let mode = 'NORMAL'; // 'NORMAL' or 'INSERT'
+
+  // 現在のモードを表示するインジケーター（右下）
+  const indicator = document.createElement('div');
+  Object.assign(indicator.style, {
+    position: 'fixed',
+    bottom: '20px',
+    right: '20px',
+    padding: '6px 12px',
+    borderRadius: '4px',
+    fontFamily: 'monospace',
+    fontWeight: 'bold',
+    fontSize: '14px',
+    color: '#fff',
+    backgroundColor: '#2e7d32', // NORMALは緑
+    zIndex: '999999',
+    pointerEvents: 'none',
+    boxShadow: '0 2px 5px rgba(0,0,0,0.3)'
+  });
+  document.body.appendChild(indicator);
+
+  function setMode(newMode) {
+    mode = newMode;
+    indicator.textContent = `-- ${mode} --`;
+    indicator.style.backgroundColor = mode === 'NORMAL' ? '#2e7d32' : '#1565c0';
+  }
+  setMode('NORMAL');
+
+  // スプレッドシートの入力ターゲットへ擬似的なキーイベントを送信する関数
+  function sendKey(key, code, keyCode, opts = {}) {
+    const target = document.activeElement || document.body;
+    const eventInit = {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true,
+      ...opts
+    };
+    target.dispatchEvent(new KeyboardEvent('keydown', eventInit));
+    target.dispatchEvent(new KeyboardEvent('keyup', eventInit));
+  }
+
+  // キー入力をキャプチャフェーズで横取りする
+  window.addEventListener('keydown', (e) => {
+    // 自分がプログラムから発行したイベントは無視（無限ループ防止）
+    if (!e.isTrusted) return;
+
+    // 検索バーや名前ボックスなど、通常のinput/textareaにフォーカスがある場合は無視
+    const tag = e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (e.key === 'Escape') setMode('NORMAL');
+      return;
+    }
+
+    // --- INSERT モード時の処理 ---
+    if (mode === 'INSERT') {
+      if (e.key === 'Escape' || (e.ctrlKey && e.key === '[')) {
+        // セル編集を確定/キャンセルしてノーマルモードへ戻る
+        // Enterを飛ばして確定するか、Escをそのまま通してキャンセルするか選べます
+        setMode('NORMAL');
+      } else if (e.key === 'Enter') {
+        setMode('NORMAL');
+      }
+      return;
+    }
+
+    // --- NORMAL モード時の処理 ---
+    // Ctrl/Alt/Meta 付きのショートカット（Ctrl+C など）はそのまま通す
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+    switch (e.key) {
+      // 移動 (hjkl)
+      case 'h':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('ArrowLeft', 'ArrowLeft', 37);
+        break;
+      case 'j':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('ArrowDown', 'ArrowDown', 40);
+        break;
+      case 'k':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('ArrowUp', 'ArrowUp', 38);
+        break;
+      case 'l':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('ArrowRight', 'ArrowRight', 39);
+        break;
+
+      // 編集開始 (i) -> F2 キーを送信してセル編集モードへ
+      case 'i':
+        e.preventDefault();
+        e.stopPropagation();
+        setMode('INSERT');
+        sendKey('F2', 'F2', 113);
+        break;
+
+      // 削除 (d / x) -> Delete / Backspace を送信
+      case 'd':
+      case 'x':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('Delete', 'Delete', 46);
+        break;
+
+      // Undo (u) -> Ctrl+Z
+      case 'u':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('z', 'KeyZ', 90, { ctrlKey: true });
+        break;
+
+      // 端へのジャンプ (gg / G の簡易版など、今後拡張しやすい場所)
+      case 'G':
+        e.preventDefault();
+        e.stopPropagation();
+        sendKey('ArrowDown', 'ArrowDown', 40, { ctrlKey: true });
+        break;
+    }
+  }, true); // true = キャプチャフェーズでスプレッドシート本体より先に処理
+})();
